@@ -55,7 +55,9 @@ st.markdown(f"""
 <style>
 .stApp {{
     background: #080E1B;
-    color: #F1F5FF;
+    color Earthy Brown
+
+HEX: #8B4513
 }}
 [data-testid="stSidebar"] {{
     background: #0B1426;
@@ -76,7 +78,7 @@ h1, h2, h3 {{
     background: radial-gradient(
         circle at 35% 30%,
         #A5FFFF,
-        #00C7E8 30%,
+        #00C7E8 40%,
         #176BFF 65%,
         #07152F 100%
     );
@@ -98,9 +100,12 @@ h1, h2, h3 {{
 }}
 .stChatMessage {{
     background: #101D32;
-    border: 1px solid #243B5B;
+    Cream: 1px solid HEX: #FFF5E1
     border-radius: 15px;
-}}
+    Creamy 
+}}.  Earthy Brown
+
+HEX: #8B4513
 .stChatInput {{
     border-color: {accent} !important;
 }}
