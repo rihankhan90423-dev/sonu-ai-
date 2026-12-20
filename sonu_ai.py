@@ -1,123 +1,202 @@
 
 import streamlit as st
-from openai import OpenAI
-from anthropic import Anthropic
+from google import genai
+from google.genai import types
+from datetime import datetime
 
+# ---------------- PAGE SETTINGS ----------------
 st.set_page_config(
-    page_title="Sonu AI Smart Chat",
+    page_title="Sonu AI Studio",
     page_icon="🤖",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
-st.title("🤖 Sonu AI Smart Chat")
-st.caption("Smart AI Assistant | Hindi | Hinglish | English")
+# ---------------- PREMIUM DESIGN ----------------
+st.markdown("""
+<style>
+.stApp {
+    background: linear-gradient(135deg, #10101b, #19172a, #111827);
+    color: #f8fafc;
+}
+.block-container {
+    max-width: 1150px;
+    padding-top: 2rem;
+}
+.hero {
+    padding: 30px;
+    border: 1px solid #a78bfa;
+    border-radius: 22px;
+    background: linear-gradient(120deg, #272044, #172b40);
+    margin-bottom: 25px;
+}
+.hero h1 {
+    color: #f8d477;
+    font-size: 38px;
+    margin-bottom: 8px;
+}
+.hero p {
+    color: #d8d5e8;
+    font-size: 16px;
+}
+div[data-testid="stChatMessage"] {
+    background: #202338;
+    border: 1px solid #353952;
+    border-radius: 16px;
+    padding: 12px;
+}
+.stButton button {
+    border-radius: 12px;
+    border: 1px solid #a78bfa;
+    font-weight: 600;
+}
+.small-card {
+    background: #202338;
+    border: 1px solid #393c58;
+    border-radius: 14px;
+    padding: 15px;
+    margin-bottom: 10px;
+}
+</style>
+""", unsafe_allow_html=True)
 
-with st.sidebar:
-    st.header("⚙️ AI Settings")
+# ---------------- HEADER ----------------
+st.markdown("""
+<div class="hero">
+    <h1>🤖 Sonu AI Studio</h1>
+    <p>Your smart partner for coding, websites, apps, ideas and creativity.</p>
+    <p>Think less. Create faster. Build better.</p>
+</div>
+""", unsafe_allow_html=True)
 
-    mode = st.radio(
-        "AI Mode",
-        ["Smart Mix", "Claude only", "ChatGPT only"]
-    )
-
-    claude_key = st.text_input(
-        "Anthropic API Key",
-        type="password"
-    )
-
-    openai_key = st.text_input(
-        "OpenAI API Key",
-        type="password"
-    )
-
-    claude_model = st.text_input(
-        "Claude Model",
-        value="claude-sonnet-4-5"
-    )
-
-    openai_model = st.text_input(
-        "OpenAI Model",
-        value="gpt-4.1-mini"
-    )
-
-    language = st.selectbox(
-        "Reply Language",
-        ["Hindi (simple)", "Hinglish", "English"]
-    )
-
-    if st.button("Clear Chat"):
-        st.session_state.messages = []
-        st.rerun()
-
-    st.caption("API usage par charges lag sakte hain.")
-
+# ---------------- SESSION DATA ----------------
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
-def language_instruction():
-    if language == "Hindi (simple)":
-        return "Reply in simple Hindi."
-    if language == "Hinglish":
-        return "Reply in natural Hinglish."
-    return "Reply in clear English."
+if "last_answer" not in st.session_state:
+    st.session_state.last_answer = ""
 
-def ask_claude(history):
-    client = Anthropic(api_key=claude_key)
+# ---------------- SIDEBAR ----------------
+with st.sidebar:
+    st.markdown("## ⚙️ Studio Settings")
 
-    response = client.messages.create(
-        model=claude_model,
-        max_tokens=1500,
-        system=(
-            "You are Sonu AI. Think carefully and give "
-            "accurate, helpful answers. "
-            + language_instruction()
-        ),
-        messages=history
+    api_key = st.text_input(
+        "Google Gemini API Key",
+        type="password",
+        help="Your key is used for this session. Never share it."
     )
 
-    return "".join(
-        block.text
-        for block in response.content
-        if block.type == "text"
+    st.caption("Gemini API usage may have free quotas and usage limits.")
+
+    st.divider()
+
+    mode = st.selectbox(
+        "Choose your workspace",
+        [
+            "Smart Assistant",
+            "Code Generator",
+            "Website Builder",
+            "App Builder",
+            "Debug & Fix Code",
+            "Business & Content"
+        ]
     )
 
-def ask_openai(history, draft=None):
-    client = OpenAI(api_key=openai_key)
-
-    messages = [
-        {
-            "role": "system",
-            "content": (
-                "You are Sonu AI, a helpful assistant. "
-                "Give clear, practical and accurate answers. "
-                + language_instruction()
-            )
-        }
-    ]
-
-    messages.extend(history)
-
-    if draft:
-        messages.append({
-            "role": "user",
-            "content": (
-                "Improve this draft, correct mistakes "
-                "and give the final answer:\n" + draft
-            )
-        })
-
-    response = client.responses.create(
-        model=openai_model,
-        input=messages
+    language = st.selectbox(
+        "Answer language",
+        ["Hindi (simple)", "Hinglish", "English"]
     )
 
-    return response.output_text
+    detail = st.select_slider(
+        "Answer detail",
+        options=["Short", "Balanced", "Detailed"],
+        value="Balanced"
+    )
 
+    st.divider()
+
+    if st.button("🗑️ Clear Chat", use_container_width=True):
+        st.session_state.messages = []
+        st.session_state.last_answer = ""
+        st.rerun()
+
+    st.markdown(
+        "<div class='small-card'>"
+        "✨ <b>Sonu AI Studio</b><br>"
+        "Build websites, apps and code with AI."
+        "</div>",
+        unsafe_allow_html=True
+    )
+
+# ---------------- AI INSTRUCTIONS ----------------
+def make_instruction():
+    language_rules = {
+        "Hindi (simple)": "Answer in simple, clear Hindi.",
+        "Hinglish": "Answer in natural Hinglish.",
+        "English": "Answer in clear English."
+    }
+
+    mode_rules = {
+        "Smart Assistant":
+            "You are a helpful expert assistant.",
+        "Code Generator":
+            "You are an expert software engineer. Write complete, runnable, clean code. Explain where files belong and how to run it.",
+        "Website Builder":
+            "You are a premium website designer and full-stack developer. Create responsive, modern, mobile-first websites with polished UI and complete code.",
+        "App Builder":
+            "You are an expert app developer. Create practical, complete app code and explain setup and deployment.",
+        "Debug & Fix Code":
+            "You are a senior debugging engineer. Find errors, explain their cause and provide corrected complete code.",
+        "Business & Content":
+            "You are an expert in business ideas, marketing, content and productivity."
+    }
+
+    detail_rules = {
+        "Short": "Keep answers concise.",
+        "Balanced": "Give useful detail without unnecessary length.",
+        "Detailed": "Give thorough, step-by-step answers."
+    }
+
+    return (
+        "You are Sonu AI Studio, a professional and reliable AI assistant. "
+        + language_rules[language] + " "
+        + mode_rules[mode] + " "
+        + detail_rules[detail] + " "
+        "Be accurate and honest. Never invent completed actions. "
+        "For code, use correct syntax, complete examples and clear file names. "
+        "For website requests, prioritize responsive design, accessibility, "
+        "good performance and attractive professional UI. "
+        "Ask only essential clarification questions."
+    )
+
+# ---------------- CHAT DISPLAY ----------------
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
 
-prompt = st.chat_input("Sonu AI se kuch bhi poochho...")
+# ---------------- QUICK PROMPTS ----------------
+st.markdown("### ⚡ Quick Start")
+
+quick_prompts = [
+    "Create a premium business website",
+    "Write a Python AI chatbot",
+    "Build an HTML landing page",
+    "Fix my code errors"
+]
+
+cols = st.columns(4)
+
+for index, item in enumerate(quick_prompts):
+    if cols[index].button(item, use_container_width=True):
+        st.session_state.quick_prompt = item
+
+# ---------------- CHAT INPUT ----------------
+prompt = st.chat_input(
+    "Tell Sonu AI what you want to create..."
+)
+
+if "quick_prompt" in st.session_state:
+    prompt = st.session_state.pop("quick_prompt")
 
 if prompt:
     st.session_state.messages.append({
@@ -128,40 +207,72 @@ if prompt:
     with st.chat_message("user"):
         st.markdown(prompt)
 
-    history = [
-        {"role": m["role"], "content": m["content"]}
-        for m in st.session_state.messages
-    ]
-
     with st.chat_message("assistant"):
-        try:
-            with st.spinner("Sonu AI soch raha hai..."):
+        if not api_key:
+            st.warning(
+                "Please enter your Google Gemini API key "
+                "in the sidebar to start AI responses."
+            )
+        else:
+            try:
+                client = genai.Client(api_key=api_key)
 
-                if mode == "Claude only":
-                    if not claude_key:
-                        raise ValueError("Claude API key sidebar mein daalo.")
-                    answer = ask_claude(history)
+                conversation = ""
+                for message in st.session_state.messages[-16:]:
+                    speaker = (
+                        "User" if message["role"] == "user"
+                        else "Sonu AI"
+                    )
+                    conversation += (
+                        f"\n{speaker}: {message['content']}\n"
+                    )
 
-                elif mode == "ChatGPT only":
-                    if not openai_key:
-                        raise ValueError("OpenAI API key sidebar mein daalo.")
-                    answer = ask_openai(history)
-
-                else:
-                    if not claude_key or not openai_key:
-                        raise ValueError(
-                            "Smart Mix ke liye dono API keys zaroori hain."
+                with st.spinner("Sonu AI is thinking..."):
+                    response = client.models.generate_content(
+                        model="gemini-2.5-flash",
+                        contents=conversation,
+                        config=types.GenerateContentConfig(
+                            system_instruction=make_instruction(),
+                            temperature=0.4,
+                            max_output_tokens=8192
                         )
+                    )
 
-                    draft = ask_claude(history)
-                    answer = ask_openai(history, draft)
+                answer = response.text
 
-            st.markdown(answer)
+                if not answer:
+                    answer = "Sorry, AI returned an empty response."
 
-            st.session_state.messages.append({
-                "role": "assistant",
-                "content": answer
-            })
+                st.markdown(answer)
 
-        except Exception as e:
-            st.error(f"Error: {e}")
+                st.session_state.messages.append({
+                    "role": "assistant",
+                    "content": answer
+                })
+
+                st.session_state.last_answer = answer
+
+            except Exception as error:
+                st.error(
+                    "AI Error: " + str(error)
+                )
+                st.info(
+                    "Check your API key, internet connection, "
+                    "model availability and API quota."
+                )
+
+# ---------------- DOWNLOAD ANSWER ----------------
+if st.session_state.last_answer:
+    st.divider()
+    st.download_button(
+        "⬇️ Download Last Answer",
+        data=st.session_state.last_answer,
+        file_name="sonu_ai_answer.txt",
+        mime="text/plain",
+        use_container_width=True
+    )
+
+st.divider()
+st.caption(
+    "Sonu AI Studio | Built for creativity and productivity"
+)
