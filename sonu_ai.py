@@ -229,7 +229,7 @@ if prompt:
 
                 with st.spinner("Sonu AI is thinking..."):
                     response = client.models.generate_content(
-                        model="gemini-2.5-flash",
+                        model="gemini-3.5-flash-lite",
                         contents=conversation,
                         config=types.GenerateContentConfig(
                             system_instruction=make_instruction(),
